@@ -4,6 +4,10 @@
     state: present
     update_cache: yes
 
+- name: Build effective list of OpenVPN target VPC routes
+  set_fact:
+    openvpn_all_routes: "{{ [{'network': vpc_network, 'netmask': vpc_netmask}] + (openvpn_extra_routes | default([])) }}"
+
 - name: Allow established and related traffic
   iptables:
     table: filter
@@ -13,15 +17,16 @@
     jump: ACCEPT
     state: present
 
-- name: Allow VPN clients to access the VPC
+- name: Allow VPN clients to access local and peered VPCs
   iptables:
     table: filter
     chain: FORWARD
     in_interface: "{{ openvpn_tunnel_iface }}"
     out_interface: "{{ openvpn_private_iface }}"
-    destination: "{{ vpc_network }}/{{ vpc_netmask }}"
+    destination: "{{ item.network }}/{{ item.netmask }}"
     jump: ACCEPT
     state: present
+  loop: "{{ openvpn_all_routes }}"
 
 - name: Allow VPC resources to reach VPN clients
   iptables:
@@ -29,9 +34,20 @@
     chain: FORWARD
     in_interface: "{{ openvpn_private_iface }}"
     out_interface: "{{ openvpn_tunnel_iface }}"
-    source: "{{ vpc_network }}/{{ vpc_netmask }}"
+    source: "{{ item.network }}/{{ item.netmask }}"
     jump: ACCEPT
     state: present
+  loop: "{{ openvpn_all_routes }}"
+
+- name: NAT/MASQUERADE VPN client traffic for peered VPC routing
+  iptables:
+    table: nat
+    chain: POSTROUTING
+    source: "{{ openvpn_network }}/{{ openvpn_netmask }}"
+    out_interface: "{{ openvpn_private_iface }}"
+    jump: MASQUERADE
+    state: present
+  when: openvpn_enable_nat | bool
 
 - name: Save iptables rules
   command: netfilter-persistent save

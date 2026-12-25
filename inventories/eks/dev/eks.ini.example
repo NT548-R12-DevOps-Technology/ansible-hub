@@ -1,0 +1,10 @@
+[eks]
+localhost ansible_connection=local
+
+[eks:vars]
+eks_cluster_name=eks-dev-cluster
+eks_cluster_endpoint=<EKS_ENDPOINT>
+eks_region=ap-southeast-1
+eks_vpc_id=<VPC_ID>
+alb_controller_role_arn=
+

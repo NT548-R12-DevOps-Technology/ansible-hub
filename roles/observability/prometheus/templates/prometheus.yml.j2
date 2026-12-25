@@ -84,7 +84,7 @@ scrape_configs:
     relabel_configs:
       - source_labels: [__meta_kubernetes_namespace]
         action: keep
-        regex: mini-ecommerce
+        regex: mini-ecommerce|dev|stag|prod
 
       - source_labels: [__meta_kubernetes_pod_phase]
         action: keep
@@ -128,7 +128,28 @@ scrape_configs:
         replacement: k0s
 
   # ------------------------------------------------------------
-  # kube-state-metrics (External Prometheus - via NodePort)
+  # kubelet cAdvisor metrics via local Kubernetes API proxy
+  # Provides container_cpu_usage_seconds_total & container_memory_working_set_bytes
+  # ------------------------------------------------------------
+  - job_name: "k0s-cadvisor"
+    scrape_interval: 10s
+    kubernetes_sd_configs:
+      - role: node
+        kubeconfig_file: /etc/prometheus/kubeconfig
+    relabel_configs:
+      - target_label: __address__
+        replacement: 127.0.0.1:8001
+
+      - source_labels: [__meta_kubernetes_node_name]
+        regex: (.+)
+        target_label: __metrics_path__
+        replacement: /api/v1/nodes/${1}/proxy/metrics/cadvisor
+
+      - source_labels: [__meta_kubernetes_node_name]
+        target_label: node
+
+      - target_label: cluster
+        replacement: k0s
   # Namespace : monitoring
   # Service   : kube-state-metrics (NodePort 30080)
   # Scrape    : NodeIP:30080

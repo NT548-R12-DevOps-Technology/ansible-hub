@@ -5,7 +5,7 @@ datasources:
     type: tempo
     uid: tempo
     access: proxy
-    url: http://{{ hostvars['obser-2'].ansible_host }}:3200
+    url: http://{{ hostvars[groups['logging'][0]].ansible_host }}:3200
     isDefault: false
     editable: true
 

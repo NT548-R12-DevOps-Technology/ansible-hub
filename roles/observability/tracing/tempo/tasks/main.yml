@@ -106,6 +106,10 @@
     enabled: true
     state: started
 
+- name: Detect target Kubernetes platform for Tempo service manifest
+  set_fact:
+    tempo_target_platform: "{{ kubeconfig_platform | default('eks' if (eks_cluster_name is defined and (eks_cluster_name | trim) != '') else 'k0s') }}"
+
 - name: Render Tempo Kubernetes service manifest
   template:
     src: tempo-k8s-service.yaml.j2
@@ -114,10 +118,16 @@
   vars:
     tempo_k8s_namespace: "{{ item }}"
   loop: "{{ tempo_kubernetes_service_namespaces }}"
-  delegate_to: controller
+  delegate_to: "{{ 'controller' if tempo_target_platform == 'k0s' else inventory_hostname }}"
 
-- name: Apply Tempo Kubernetes service manifest
+- name: Apply Tempo Kubernetes service manifest (k0s)
   command: "k0s kubectl apply -f /tmp/tempo-k8s-{{ item }}.yaml"
   loop: "{{ tempo_kubernetes_service_namespaces }}"
   delegate_to: controller
+  when: tempo_target_platform == 'k0s'
+
+- name: Apply Tempo Kubernetes service manifest (EKS)
+  command: "kubectl --kubeconfig /home/ubuntu/.kube/config apply -f /tmp/tempo-k8s-{{ item }}.yaml"
+  loop: "{{ tempo_kubernetes_service_namespaces }}"
+  when: tempo_target_platform == 'eks'
 

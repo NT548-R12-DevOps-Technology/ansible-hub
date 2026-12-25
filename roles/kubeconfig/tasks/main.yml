@@ -1,4 +1,9 @@
 ---
+- name: Kubeconfig | Detect target Kubernetes platform (eks vs k0s)
+  set_fact:
+    kubeconfig_target_platform: "{{ kubeconfig_platform | default('eks' if (eks_cluster_name is defined and (eks_cluster_name | trim) != '') else 'k0s') }}"
+  tags: [kubeconfig]
+
 - name: Kubeconfig | Ensure .kube directory exists on observability node
   file:
     path: /home/ubuntu/.kube
@@ -8,12 +13,16 @@
     mode: '0700'
   tags: [kubeconfig]
 
+# -------------------------
+# k0s branch
+# -------------------------
 - name: Kubeconfig | Fetch kubeconfig from k0s controller
   fetch:
     src: /var/lib/k0s/pki/admin.conf
     dest: /tmp/k0s-admin.conf
     flat: yes
   delegate_to: controller
+  when: kubeconfig_target_platform == 'k0s'
   tags: [kubeconfig]
 
 - name: Kubeconfig | Copy kubeconfig to observability node
@@ -23,6 +32,7 @@
     owner: ubuntu
     group: ubuntu
     mode: '0600'
+  when: kubeconfig_target_platform == 'k0s'
   tags: [kubeconfig]
 
 - name: Kubeconfig | Patch API server address for external access
@@ -30,4 +40,75 @@
     path: /home/ubuntu/.kube/config
     regexp: 'server: https://localhost:6443'
     replace: "server: https://{{ hostvars['controller'].ansible_host }}:6443"
+  when: kubeconfig_target_platform == 'k0s'
+  tags: [kubeconfig]
+
+# -------------------------
+# EKS branch (uses EC2 IAM instance profile + aws eks update-kubeconfig)
+# -------------------------
+- name: Kubeconfig | Check if AWS CLI v2 is installed
+  command: /usr/local/bin/aws --version
+  register: aws_cli_check
+  changed_when: false
+  failed_when: false
+  when: kubeconfig_target_platform == 'eks'
+  tags: [kubeconfig]
+
+- name: Kubeconfig | Ensure unzip and curl are installed for AWS CLI
+  apt:
+    name:
+      - unzip
+      - curl
+    state: present
+    update_cache: yes
+  when:
+    - kubeconfig_target_platform == 'eks'
+    - aws_cli_check.rc != 0
+  tags: [kubeconfig]
+
+- name: Kubeconfig | Download AWS CLI v2 bundle
+  get_url:
+    url: https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+    dest: /tmp/awscliv2.zip
+    mode: '0644'
+  when:
+    - kubeconfig_target_platform == 'eks'
+    - aws_cli_check.rc != 0
+  tags: [kubeconfig]
+
+- name: Kubeconfig | Extract AWS CLI v2 bundle
+  unarchive:
+    src: /tmp/awscliv2.zip
+    dest: /tmp
+    remote_src: yes
+  when:
+    - kubeconfig_target_platform == 'eks'
+    - aws_cli_check.rc != 0
+  tags: [kubeconfig]
+
+- name: Kubeconfig | Install AWS CLI v2
+  command: /tmp/aws/install --update
+  when:
+    - kubeconfig_target_platform == 'eks'
+    - aws_cli_check.rc != 0
+  tags: [kubeconfig]
+
+- name: Kubeconfig | Generate EKS kubeconfig via AWS CLI
+  command: >
+    /usr/local/bin/aws eks update-kubeconfig
+    --region {{ eks_region }}
+    --name {{ eks_cluster_name }}
+    --kubeconfig /home/ubuntu/.kube/config
+  become: true
+  become_user: ubuntu
+  when: kubeconfig_target_platform == 'eks'
+  tags: [kubeconfig]
+
+- name: Kubeconfig | Ensure permissions on EKS kubeconfig
+  file:
+    path: /home/ubuntu/.kube/config
+    owner: ubuntu
+    group: ubuntu
+    mode: '0600'
+  when: kubeconfig_target_platform == 'eks'
   tags: [kubeconfig]

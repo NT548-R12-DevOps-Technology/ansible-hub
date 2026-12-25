@@ -6,71 +6,111 @@ Ansible Hub centralizes playbooks and roles to automate K0s, Observability, Open
 
 ## 2. Configuration Details
 
-### 2.1 OpenVPN Server
-Example command for the staging environment:
+### 2.0 WSL Ubuntu SSH Key & Ansible Config Setup
+When running from WSL Ubuntu inside `/mnt/c/...`, copy the private key to `~/.ssh/` with `0600` permissions and export `ANSIBLE_CONFIG`:
 
 ```bash
-ansible-playbook -i inventories/staging/openvpn.ini playbooks/openvpn_setup.yml
+mkdir -p ~/.ssh
+cp ../key_pair/k0s_key ~/.ssh/k0s_key
+chmod 600 ~/.ssh/k0s_key
+export ANSIBLE_CONFIG=./ansible.cfg
 ```
 
-Connect to the infrastructure after the configuration is completed:
+### 2.1 OpenVPN Server (`k0s/shared`)
+Provision OpenVPN from `inventories/k0s/shared/openvpn.ini` (automatically pushes routes for `10.19.0.0/16` + peered clusters `10.10/11/12.0.0/16`):
 
 ```bash
-sudo openvpn --config ./vpn/devops.ovpn
+ansible-playbook -i inventories/k0s/shared/openvpn.ini playbooks/openvpn_setup.yml --private-key ~/.ssh/k0s_key
 ```
 
-### 2.2 Kubernetes (k0s)
-Configure the Kubernetes cluster:
+Connect to the infrastructure after the configuration is completed (re-import `./vpn/devops.ovpn` whenever `k0s/shared` OpenVPN is recreated):
 
 ```bash
-ansible-playbook -i inventories/staging/kubernetes.ini playbooks/k0s_setup.yml
+sudo pkill openvpn || true
+sudo openvpn --config ./vpn/devops.ovpn --daemon
+ping -c 2 10.19.21.10
 ```
 
-Then fetch the latest kubeconfig from the controller and connect to the cluster:
+### 2.2 Kubernetes (k0s: `dev`, `stag`, `prod`)
+Configure each independent k0s cluster (`dev`, `stag`, or `prod`):
 
 ```bash
-ssh -i ../key_pair/k0s_key ubuntu@<MASTER_IP> 'sudo cat /var/lib/k0s/pki/admin.conf' > ~/.kube/k0s-cloud-staging.yaml
-sed -i 's#https://localhost:6443#https://<MASTER_IP>:6443#' ~/.kube/k0s-cloud-staging.yaml
-export KUBECONFIG=~/.kube/k0s-cloud-staging.yaml
+# Dev cluster (10.10.0.0/16)
+ansible-playbook -i inventories/k0s/dev/kubernetes.ini playbooks/k0s_setup.yml --private-key ~/.ssh/k0s_key
+
+# Staging cluster (10.11.0.0/16)
+ansible-playbook -i inventories/k0s/stag/kubernetes.ini playbooks/k0s_setup.yml --private-key ~/.ssh/k0s_key
+
+# Production cluster (10.12.0.0/16)
+ansible-playbook -i inventories/k0s/prod/kubernetes.ini playbooks/k0s_setup.yml --private-key ~/.ssh/k0s_key
+```
+
+Then fetch and save a separate kubeconfig file for each cluster (`~/.kube/config-dev`, `~/.kube/config-staging`, `~/.kube/config-prod`) from its master node:
+
+```bash
+mkdir -p ~/.kube
+
+# Dev (10.10.11.10)
+ssh -i ~/.ssh/k0s_key ubuntu@10.10.11.10 'sudo cat /var/lib/k0s/pki/admin.conf' > ~/.kube/config-dev
+sed -i 's#https://localhost:6443#https://10.10.11.10:6443#' ~/.kube/config-dev
+
+# Staging (10.11.11.10)
+ssh -i ~/.ssh/k0s_key ubuntu@10.11.11.10 'sudo cat /var/lib/k0s/pki/admin.conf' > ~/.kube/config-staging
+sed -i 's#https://localhost:6443#https://10.11.11.10:6443#' ~/.kube/config-staging
+
+# Production (10.12.11.10)
+ssh -i ~/.ssh/k0s_key ubuntu@10.12.11.10 'sudo cat /var/lib/k0s/pki/admin.conf' > ~/.kube/config-prod
+sed -i 's#https://localhost:6443#https://10.12.11.10:6443#' ~/.kube/config-prod
+```
+
+Switch clusters cleanly by passing `KUBECONFIG=...` (or `export KUBECONFIG=...`):
+
+```bash
+export KUBECONFIG=~/.kube/config-dev
 kubectl get nodes -o wide
-kubectl get ns
+
+# Or pass inline per command / deploy script:
+KUBECONFIG=~/.kube/config-dev SEAL_SECRETS=true ./scripts/platform/deploy-dev.sh
+KUBECONFIG=~/.kube/config-staging SEAL_SECRETS=true ./scripts/platform/deploy-staging.sh
+KUBECONFIG=~/.kube/config-prod SEAL_SECRETS=true ./scripts/platform/deploy-prod.sh
 ```
 
-Example:
+For all k0s environments, the ingress-nginx HTTP NodePort is pinned to `30293` so each cluster's AWS ALB target group can forward traffic consistently without changing Terraform.
 
-```bash
-ssh -i ../key_pair/k0s_key ubuntu@10.0.11.10 'sudo cat /var/lib/k0s/pki/admin.conf' > ~/.kube/k0s-cloud-staging.yaml
-sed -i 's#https://localhost:6443#https://10.0.11.10:6443#' ~/.kube/k0s-cloud-staging.yaml
-export KUBECONFIG=~/.kube/k0s-cloud-staging.yaml
-kubectl get nodes -o wide
-kubectl get ns
-```
+### 2.3 Observability (`k0s/shared`)
+Observability is deployed via `playbooks/observability_setup.yml` on `inventories/k0s/shared/observability.ini` (`10.19.21.10`).
 
-For the staging environment, the ingress-nginx HTTP NodePort is pinned to `30293` so the AWS ALB target group can forward traffic consistently without changing Terraform.
+These playbooks also use the `kubeconfig` role, so you pass both:
+- The shared observability inventory (`inventories/k0s/shared/observability.ini`)
+- The target k0s cluster inventory (`inventories/k0s/<env>/kubernetes.ini`, e.g. `stag`)
 
-### 2.3 Observability
-Observability is deployed via `playbooks/observability_setup.yml` and roles under `roles/observability`.
-
-These playbooks also use the `kubeconfig` role, so you need both:
-- The observability inventory
-- The Kubernetes inventory for the k0s controller
-
-To deploy the full observability stack (Grafana, Prometheus, Loki, and Tempo), run:
+To deploy Grafana, Prometheus, and Loki on the single `k0s/shared` observability node (Tempo disabled):
 
 ```bash
 ansible-playbook \
-  -i inventories/staging/observability.ini \
-  -i inventories/staging/kubernetes.ini \
-  playbooks/observability_setup.yml
+  -i inventories/k0s/shared/observability.ini \
+  -i inventories/k0s/stag/kubernetes.ini \
+  playbooks/observability_setup.yml \
+  --private-key ~/.ssh/k0s_key
 ```
+
+**Access Observability UIs via VPN** (no ALB needed — connect directly to the observability node IP `10.19.21.10`):
+- **Grafana**: `http://10.19.21.10:3000` (default credentials: `admin` / `admin`)
+- **Prometheus**: `http://10.19.21.10:9090`
+
+> **Windows + WSL note**: If you run `sudo openvpn` inside WSL and your Windows browser cannot reach `10.19.21.10:3000`, either import `./vpn/devops.ovpn` in **OpenVPN GUI on Windows** or forward port `3000` from WSL and open `http://localhost:3000`:
+> ```bash
+> ssh -i ~/.ssh/k0s_key -L 3000:127.0.0.1:3000 ubuntu@10.19.21.10 -N
+> ```
 
 Or just apply monitoring (Prometheus and Grafana only):
 
 ```bash
 ansible-playbook \
-  -i inventories/staging/observability.ini \
-  -i inventories/staging/kubernetes.ini \
-  playbooks/monitoring_setup.yml
+  -i inventories/k0s/shared/observability.ini \
+  -i inventories/k0s/stag/kubernetes.ini \
+  playbooks/monitoring_setup.yml \
+  --private-key ~/.ssh/k0s_key
 ```
 
 For Alertmanager config, run:
@@ -131,7 +171,10 @@ Default endpoints:
 
 Default credentials are defined in `roles/minio/defaults/main.yml` and should be changed before production use.
 
-### 2.6 SonarQube
+### 2.6 SonarQube (Temporarily Disabled)
+> **Note:** The SonarQube node is currently commented out and not provisioned in Terraform/Ansible.
+
+<!-- Temporarily disabled: SonarQube node is not used.
 Terraform generates `inventories/staging/sonarqube.ini` with the private IP of
 the SonarQube EC2 instance. Connect to the staging VPN first, then verify the
 host is reachable:
@@ -186,6 +229,7 @@ ssh -i ../key_pair/k0s_key ubuntu@10.0.23.10
 sudo systemctl status sonarqube --no-pager
 sudo journalctl -u sonarqube -n 100 --no-pager
 ```
+-->
 
 ### 2.7 Jenkins
 

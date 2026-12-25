@@ -25,7 +25,7 @@ metadata:
   namespace: {{ tempo_k8s_namespace }}
 subsets:
   - addresses:
-      - ip: {{ hostvars['obser-2'].ansible_host }}
+      - ip: {{ hostvars[groups['logging'][0]].ansible_host }}
     ports:
       - name: otlp-http-compat
         port: {{ tempo_otlp_http_compat_proxy_port }}

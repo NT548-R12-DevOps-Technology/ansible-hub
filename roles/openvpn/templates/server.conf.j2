@@ -11,8 +11,12 @@ topology subnet
 server {{ openvpn_network }} {{ openvpn_netmask }}
 
 push "route {{ vpc_network }} {{ vpc_netmask }}"
+{% for r in (openvpn_extra_routes | default([])) %}
+push "route {{ r.network }} {{ r.netmask }}"
+{% endfor %}
 
 client-to-client
+duplicate-cn
 
 keepalive 10 120
 cipher AES-256-GCM

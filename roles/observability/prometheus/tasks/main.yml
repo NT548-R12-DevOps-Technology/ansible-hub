@@ -85,6 +85,7 @@
   set_fact:
     prometheus_tempo_targets: "{{ prometheus_tempo_targets + [tempo_host ~ ':3200'] }}"
   when:
+    - prometheus_enable_tempo | default(true) | bool
     - tempo_host is defined
     - (tempo_host | trim) != ''
   tags: [prometheus, prometheus_config]
@@ -93,6 +94,7 @@
   set_fact:
     prometheus_tempo_targets: "{{ prometheus_tempo_targets + [hostvars[groups['logging'][0]].ansible_host ~ ':3200'] }}"
   when:
+    - prometheus_enable_tempo | default(true) | bool
     - prometheus_tempo_targets | length == 0
     - (groups['logging'] | default([]) | length) > 0
     - hostvars[groups['logging'][0]].ansible_host is defined

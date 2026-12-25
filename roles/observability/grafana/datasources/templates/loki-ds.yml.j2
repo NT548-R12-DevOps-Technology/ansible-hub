@@ -5,4 +5,4 @@ datasources:
     uid: loki
     type: loki
     access: proxy
-    url: http://{{ hostvars['obser-2'].ansible_host }}:3100
+    url: http://{{ loki_host | default(hostvars[groups['logging'][0]].ansible_host) }}:3100

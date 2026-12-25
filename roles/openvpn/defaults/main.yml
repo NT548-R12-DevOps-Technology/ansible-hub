@@ -18,10 +18,18 @@ openvpn_public_ip: "{{ ansible_host }}"
 # EC2 private interface (AWS Ubuntu)
 openvpn_private_iface: ens5
 
+# Enable NAT/MASQUERADE on VPN -> VPC egress (required when reaching peered VPCs)
+openvpn_enable_nat: true
+
 # ===== VPC ROUTE (QUAN TRỌNG) =====
-# Phải đúng CIDR của VPC PROD
+# Primary VPC CIDR (overridden automatically by Terraform inventory)
 vpc_network: 10.0.0.0
 vpc_netmask: 255.255.0.0
+
+# Additional peered VPC routes pushed to VPN clients, e.g.:
+# openvpn_extra_routes:
+#   - { network: "10.20.0.0", netmask: "255.255.0.0" }
+openvpn_extra_routes: []
 
 # DNS for client
 openvpn_dns:

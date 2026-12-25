@@ -35,16 +35,22 @@
         - alertmanager
 
     - role: observability/prometheus
+      vars:
+        prometheus_enable_tempo: false
       tags:
         - observability
         - prometheus
 
     - role: observability/grafana
+      vars:
+        grafana_enable_tracing_dashboards: false
       tags:
         - observability
         - grafana
 
     - role: observability/grafana/datasources
+      vars:
+        grafana_enable_tempo_datasource: false
       tags:
         - observability
         - grafana_datasource
@@ -82,20 +88,21 @@
         - observability
         - loki
 
-- name: Observability | Tracing node (Tempo)
-  hosts: logging
-  become: true
-  tags:
-    - observability
-    - tracing-node
-    - tempo-node
-  roles:
-    - role: common
-      tags:
-        - common
-        - observability
-
-    - role: observability/tracing/tempo
-      tags:
-        - observability
-        - tempo
+# Temporarily disabled: Tempo is not installed (Grafana, Prometheus, and Loki only).
+# - name: Observability | Tracing node (Tempo)
+#   hosts: logging
+#   become: true
+#   tags:
+#     - observability
+#     - tracing-node
+#     - tempo-node
+#   roles:
+#     - role: common
+#       tags:
+#         - common
+#         - observability
+#
+#     - role: observability/tracing/tempo
+#       tags:
+#         - observability
+#         - tempo
