@@ -73,6 +73,17 @@
   tags:
     - ingress
 
+- name: Scale ingress-nginx controller to 3 replicas
+  become: true
+  command: k0s kubectl -n ingress-nginx scale deployment ingress-nginx-controller --replicas=3
+  register: ingress_nginx_scale
+  retries: 10
+  delay: 15
+  until: ingress_nginx_scale.rc == 0
+  changed_when: false
+  tags:
+    - ingress
+
 - name: Wait for ingress-nginx controller pod ready
   become: true
   command: k0s kubectl wait --namespace ingress-nginx --for=condition=ready pod --selector=app.kubernetes.io/component=controller --timeout=180s

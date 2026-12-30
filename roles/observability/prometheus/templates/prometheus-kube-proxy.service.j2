@@ -1,5 +1,5 @@
 [Unit]
-Description=Prometheus Kubernetes API proxy
+Description=Prometheus Kubernetes API proxy ({{ item.env | default('default') }})
 After=network-online.target
 Wants=network-online.target
 
@@ -7,7 +7,7 @@ Wants=network-online.target
 Type=simple
 User=prometheus
 Group=prometheus
-ExecStart=/usr/local/bin/kubectl proxy --kubeconfig=/etc/prometheus/kubeconfig --address=127.0.0.1 --port=8001 --accept-hosts=^127\.0\.0\.1$ --disable-filter=true
+ExecStart=/usr/local/bin/kubectl proxy --kubeconfig=/etc/prometheus/kubeconfig-{{ item.env }} --address=127.0.0.1 --port={{ item.port }} --accept-hosts='^127\.0\.0\.1$' --disable-filter=true
 Restart=always
 RestartSec=5
 

@@ -8,10 +8,16 @@ grafana_enable_tracing_dashboards: true
 grafana_metrics_dashboards:
   - prometheus-application-metrics.json
   - prometheus-system-metrics.json
+  - prometheus-system-metrics-dev.json
+  - prometheus-system-metrics-stag.json
+  - prometheus-system-metrics-prod.json
   - rl-self-healing.json
 
 grafana_logging_dashboards:
   - loki-logs.json
+  - loki-logs-dev.json
+  - loki-logs-stag.json
+  - loki-logs-prod.json
 
 grafana_tracing_dashboards:
   - tempo-tracing.json

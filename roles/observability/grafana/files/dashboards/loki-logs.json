@@ -86,7 +86,7 @@
       },
       "targets": [
         {
-          "expr": "((sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\", level=\"ERROR\"}[$__range]))) or (sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\"} |~ \"(?i)(error|exception|failed|panic)\" [$__range]))) or vector(0))",
+          "expr": "((sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\", level=\"ERROR\"}[$__range]))) or (sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\"} |~ \"(?i)(error|exception|failed|panic)\" [$__range]))))",
           "refId": "A",
           "queryType": "instant"
         }
@@ -154,7 +154,7 @@
       "title": "System Error %",
       "targets": [
         {
-          "expr": "(((sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\", level=\"ERROR\"}[$__range]))) or (sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\"} |~ \"(?i)(error|exception|failed|panic)\" [$__range]))) or vector(0)) / (sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\"}[$__range])) + 1e-9)) * 100",
+          "expr": "(((sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\", level=\"ERROR\"}[$__range]))) or (sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\"} |~ \"(?i)(error|exception|failed|panic)\" [$__range])))) / (sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\"}[$__range])) + 1e-9)) * 100",
           "queryType": "instant",
           "refId": "A"
         }
@@ -179,7 +179,7 @@
       },
       "targets": [
         {
-          "expr": "((sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\", level=\"ERROR\"}[$__interval]))) or (sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\"} |~ \"(?i)(error|exception|failed|panic)\" [$__interval]))) or vector(0))",
+          "expr": "((sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\", level=\"ERROR\"}[$__interval]))) or (sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\"} |~ \"(?i)(error|exception|failed|panic)\" [$__interval]))))",
           "refId": "A",
           "legendFormat": "ERROR"
         },
@@ -309,7 +309,7 @@
       },
       "targets": [
         {
-          "expr": "((sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\", level=\"ERROR\"}[5m]))) or (sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\"} |~ \"(?i)(error|exception|failed|panic)\" [5m]))) or vector(0))",
+          "expr": "((sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\", level=\"ERROR\"}[5m]))) or (sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\"} |~ \"(?i)(error|exception|failed|panic)\" [5m]))))",
           "refId": "A",
           "legendFormat": "SYSTEM"
         }
@@ -352,12 +352,12 @@
       },
       "targets": [
         {
-          "expr": "((sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\", level=\"ERROR\"}[5m]))) or (sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\"} |~ \"(?i)(error|exception|failed|panic)\" [5m]))) or vector(0))",
+          "expr": "((sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\", level=\"ERROR\"}[5m]))) or (sum(count_over_time({namespace=~\"kube-system|monitoring|kube-public|kube-node-lease\"} |~ \"(?i)(error|exception|failed|panic)\" [5m]))))",
           "refId": "A",
           "legendFormat": "SYSTEM"
         },
         {
-          "expr": "((sum(count_over_time({namespace=\"mini-ecommerce\", level=\"ERROR\"}[5m]))) or (sum(count_over_time({namespace=\"mini-ecommerce\"} |~ \"(?i)(error|exception|failed|panic)\" [5m]))) or vector(0))",
+          "expr": "((sum(count_over_time({namespace=~\"dev|stag|prod\", level=\"ERROR\"}[5m]))) or (sum(count_over_time({namespace=~\"dev|stag|prod\"} |~ \"(?i)(error|exception|failed|panic)\" [5m]))))",
           "refId": "B",
           "legendFormat": "APPLICATION"
         }
@@ -453,7 +453,7 @@
     {
       "id": 6,
       "type": "stat",
-      "title": "Application Total Logs (mini-ecommerce)",
+      "title": "Application Total Logs (dev|stag|prod)",
       "datasource": "Loki",
       "gridPos": {
         "x": 0,
@@ -463,7 +463,7 @@
       },
       "targets": [
         {
-          "expr": "sum(count_over_time({namespace=\"mini-ecommerce\"}[$__range]))",
+          "expr": "sum(count_over_time({namespace=~\"dev|stag|prod\"}[$__range]))",
           "refId": "A",
           "queryType": "instant"
         }
@@ -498,7 +498,7 @@
     {
       "id": 7,
       "type": "stat",
-      "title": "Total Application Error Logs (mini-ecommerce)",
+      "title": "Total Application Error Logs (dev|stag|prod)",
       "datasource": "Loki",
       "gridPos": {
         "x": 8,
@@ -508,7 +508,7 @@
       },
       "targets": [
         {
-          "expr": "((sum(count_over_time({namespace=\"mini-ecommerce\", level=\"ERROR\"}[$__range]))) or (sum(count_over_time({namespace=\"mini-ecommerce\"} |~ \"(?i)(error|exception|failed|panic)\" [$__range]))) or vector(0))",
+          "expr": "((sum(count_over_time({namespace=~\"dev|stag|prod\", level=\"ERROR\"}[$__range]))) or (sum(count_over_time({namespace=~\"dev|stag|prod\"} |~ \"(?i)(error|exception|failed|panic)\" [$__range]))))",
           "refId": "A",
           "queryType": "instant"
         }
@@ -576,7 +576,7 @@
       "title": "Application Error %",
       "targets": [
         {
-          "expr": "(((sum(count_over_time({namespace=\"mini-ecommerce\", level=\"ERROR\"}[$__range]))) or (sum(count_over_time({namespace=\"mini-ecommerce\"} |~ \"(?i)(error|exception|failed|panic)\" [$__range]))) or vector(0)) / (sum(count_over_time({namespace=\"mini-ecommerce\"}[$__range])) + 1e-9)) * 100",
+          "expr": "(((sum(count_over_time({namespace=~\"dev|stag|prod\", level=\"ERROR\"}[$__range]))) or (sum(count_over_time({namespace=~\"dev|stag|prod\"} |~ \"(?i)(error|exception|failed|panic)\" [$__range])))) / (sum(count_over_time({namespace=~\"dev|stag|prod\"}[$__range])) + 1e-9)) * 100",
           "queryType": "instant",
           "refId": "A"
         }
@@ -601,17 +601,17 @@
       },
       "targets": [
         {
-          "expr": "((sum(count_over_time({namespace=\"mini-ecommerce\", level=\"ERROR\"}[$__interval]))) or (sum(count_over_time({namespace=\"mini-ecommerce\"} |~ \"(?i)(error|exception|failed|panic)\" [$__interval]))) or vector(0))",
+          "expr": "((sum(count_over_time({namespace=~\"dev|stag|prod\", level=\"ERROR\"}[$__interval]))) or (sum(count_over_time({namespace=~\"dev|stag|prod\"} |~ \"(?i)(error|exception|failed|panic)\" [$__interval]))))",
           "refId": "A",
           "legendFormat": "ERROR"
         },
         {
-          "expr": "sum(count_over_time({namespace=\"mini-ecommerce\"} |~ \"(?i)(warn|warning)\" [$__interval]))",
+          "expr": "sum(count_over_time({namespace=~\"dev|stag|prod\"} |~ \"(?i)(warn|warning)\" [$__interval]))",
           "refId": "B",
           "legendFormat": "WARN"
         },
         {
-          "expr": "sum(count_over_time({namespace=\"mini-ecommerce\"} !~ \"(?i)(error|exception|failed|panic|warn|warning)\" [$__interval]))",
+          "expr": "sum(count_over_time({namespace=~\"dev|stag|prod\"} !~ \"(?i)(error|exception|failed|panic|warn|warning)\" [$__interval]))",
           "refId": "C",
           "legendFormat": "INFO"
         }
@@ -645,7 +645,7 @@
       "datasource": "Loki",
       "targets": [
         {
-          "expr": "sum by (app) (count_over_time({namespace=\"mini-ecommerce\"}[$__interval]))",
+          "expr": "sum by (container) (count_over_time({namespace=~\"dev|stag|prod\"}[$__interval]))",
           "refId": "A",
           "legendFormat": "{{app}}"
         }
@@ -685,7 +685,7 @@
       "datasource": "Loki",
       "targets": [
         {
-          "expr": "topk(5, sum by (pod, container) (count_over_time({namespace=\"mini-ecommerce\", level=\"ERROR\"}[1h]))) or topk(5, sum by (pod, container) (count_over_time({namespace=\"mini-ecommerce\"} |~ \"(?i)(error|exception|failed|panic)\" [1h])))",
+          "expr": "topk(5, sum by (pod, container) (count_over_time({namespace=~\"dev|stag|prod\", level=\"ERROR\"}[1h]))) or topk(5, sum by (pod, container) (count_over_time({namespace=~\"dev|stag|prod\"} |~ \"(?i)(error|exception|failed|panic)\" [1h])))",
           "refId": "A",
           "legendFormat": "{{pod}}/{{container}}"
         }
@@ -731,7 +731,7 @@
       },
       "targets": [
         {
-          "expr": "((sum(count_over_time({namespace=\"mini-ecommerce\", level=\"ERROR\"}[5m]))) or (sum(count_over_time({namespace=\"mini-ecommerce\"} |~ \"(?i)(error|exception|failed|panic)\" [5m]))) or vector(0))",
+          "expr": "((sum(count_over_time({namespace=~\"dev|stag|prod\", level=\"ERROR\"}[5m]))) or (sum(count_over_time({namespace=~\"dev|stag|prod\"} |~ \"(?i)(error|exception|failed|panic)\" [5m]))))",
           "refId": "A",
           "legendFormat": "APPLICATION"
         }
@@ -764,7 +764,7 @@
     {
       "id": 9,
       "type": "logs",
-      "title": "Application Logs (mini-ecommerce)",
+      "title": "Application Logs (dev|stag|prod)",
       "datasource": "Loki",
       "gridPos": {
         "x": 0,
@@ -774,7 +774,7 @@
       },
       "targets": [
         {
-          "expr": "{namespace=\"mini-ecommerce\"}",
+          "expr": "{namespace=~\"dev|stag|prod\"}",
           "refId": "A",
           "queryType": "range"
         }
@@ -789,7 +789,7 @@
     {
       "id": 10,
       "type": "logs",
-      "title": "Application Error Logs (mini-ecommerce)",
+      "title": "Application Error Logs (dev|stag|prod)",
       "datasource": "Loki",
       "gridPos": {
         "x": 12,
@@ -799,7 +799,7 @@
       },
       "targets": [
         {
-          "expr": "{namespace=\"mini-ecommerce\"} |~ \"(?i)(error|exception|failed|panic)\"",
+          "expr": "{namespace=~\"dev|stag|prod\"} |~ \"(?i)(error|exception|failed|panic)\"",
           "refId": "A",
           "queryType": "range"
         }
@@ -809,6 +809,134 @@
         "showLabels": false,
         "wrapLogMessage": true,
         "prettifyLogMessage": false
+      }
+    },
+    {
+      "id": 1003,
+      "type": "row",
+      "title": "CORE MICROSERVICES & CHAOS LOGS",
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false
+    },
+    {
+      "id": 21,
+      "type": "logs",
+      "title": "1. HTTP Access Log (ingress-nginx & api-gateway)",
+      "datasource": "Loki",
+      "gridPos": {
+        "x": 0,
+        "y": 57,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "expr": "{namespace=~\"dev|stag|prod|ingress-nginx\", pod=~\".*(ingress-nginx|api-gateway).*\"} |~ \"(?i)(GET|POST|PUT|DELETE|PATCH|status|502|503|504|upstream|duration|trace)\"",
+          "refId": "A",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": true,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      }
+    },
+    {
+      "id": 22,
+      "type": "logs",
+      "title": "2. Application Error & Warning Log (Backend Services)",
+      "datasource": "Loki",
+      "gridPos": {
+        "x": 12,
+        "y": 57,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "expr": "{namespace=~\"dev|stag|prod\"} |~ \"(?i)(ERROR|WARN|exception|timeout|jwt|failed|502|503|504)\"",
+          "refId": "A",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": true,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      }
+    },
+    {
+      "id": 23,
+      "type": "logs",
+      "title": "3. Database & Cache Log (*-db, redis)",
+      "datasource": "Loki",
+      "gridPos": {
+        "x": 0,
+        "y": 67,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "expr": "{namespace=~\"dev|stag|prod\", pod=~\".*(db|postgres|mysql|mongo|redis).*\"} |~ \"(?i)(error|warn|fatal|panic|too many connections|HikariPool|timeout|slow|deadlock|disconnect|refused)\"",
+          "refId": "A",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": true,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      }
+    },
+    {
+      "id": 24,
+      "type": "logs",
+      "title": "4. Kubernetes & Chaos Events (MTTR / HPA / Pod Kill)",
+      "datasource": "Loki",
+      "gridPos": {
+        "x": 12,
+        "y": 67,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "expr": "{namespace=~\"kube-system|chaos-mesh|dev|stag|prod\"} |~ \"(?i)(OOMKilled|CrashLoopBackOff|BackOff|Restart|Killing|Evicted|Scaled|HorizontalPodAutoscaler|Chaos|NetworkChaos|PodChaos|StressChaos|FailedScheduling)\"",
+          "refId": "A",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": true,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
       }
     }
   ]

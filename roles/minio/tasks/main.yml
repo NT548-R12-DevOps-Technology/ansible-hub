@@ -1,50 +1,27 @@
-- name: Install required packages for MinIO
+- name: Install Docker, curl, and python3-boto3 for MinIO
   apt:
     name:
+      - docker.io
       - curl
+      - python3-boto3
     state: present
     update_cache: yes
 
-- name: Create MinIO group
-  group:
-    name: "{{ minio_group }}"
-    system: yes
+- name: Ensure Docker service is enabled and running
+  systemd:
+    name: docker
+    enabled: yes
+    state: started
 
-- name: Create MinIO user
-  user:
-    name: "{{ minio_user }}"
-    group: "{{ minio_group }}"
-    system: yes
-    shell: /usr/sbin/nologin
-    create_home: no
-
-- name: Create MinIO directories
+- name: Create MinIO data directory
   file:
-    path: "{{ item }}"
+    path: "{{ minio_data_dir }}"
     state: directory
-    owner: "{{ minio_user }}"
-    group: "{{ minio_group }}"
-    mode: "0755"
-  loop:
-    - "{{ minio_data_dir }}"
-    - "{{ minio_config_dir }}"
+    mode: "0777"
 
-- name: Download MinIO binary
-  get_url:
-    url: "{{ minio_binary_url }}"
-    dest: /usr/local/bin/minio
-    mode: "0755"
-    checksum: "{{ minio_binary_checksum if (minio_binary_checksum | length) > 0 else omit }}"
-  notify: Restart MinIO
-
-- name: Render MinIO environment file
-  template:
-    src: minio.env.j2
-    dest: "{{ minio_env_file }}"
-    owner: root
-    group: root
-    mode: "0600"
-  notify: Restart MinIO
+- name: Pull MinIO Docker image
+  command: "docker pull {{ minio_image }}"
+  changed_when: false
 
 - name: Render MinIO systemd service
   template:
@@ -63,3 +40,30 @@
     daemon_reload: true
     enabled: yes
     state: started
+
+- name: Flush MinIO handlers before creating bucket
+  meta: flush_handlers
+
+- name: Wait for MinIO API port to become ready
+  wait_for:
+    port: "{{ minio_api_port }}"
+    delay: 2
+    timeout: 60
+
+- name: Create MinIO bucket for Loki logs
+  command:
+    argv:
+      - python3
+      - -c
+      - |
+        import boto3
+        s3 = boto3.client(
+            "s3",
+            endpoint_url="http://127.0.0.1:{{ minio_api_port }}",
+            aws_access_key_id="{{ minio_root_user }}",
+            aws_secret_access_key="{{ minio_root_password }}",
+        )
+        buckets = [b["Name"] for b in s3.list_buckets().get("Buckets", [])]
+        if "{{ minio_loki_bucket }}" not in buckets:
+            s3.create_bucket(Bucket="{{ minio_loki_bucket }}")
+  changed_when: false

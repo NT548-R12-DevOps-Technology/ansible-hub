@@ -19,6 +19,7 @@
   loop:
     - /etc/prometheus
     - /etc/prometheus/alerts
+    - /etc/prometheus/sd
     - /var/lib/prometheus
   tags: [prometheus, prometheus_install]
 
@@ -60,15 +61,43 @@
     mode: '0755'
   tags: [prometheus, prometheus_install]
 
-- name: Copy kubeconfig for Prometheus
+- name: Detect current k0s cluster name from controller IP
+  set_fact:
+    prometheus_cluster_port_map:
+      dev: 8001
+      stag: 8002
+      prod: 8003
+    prometheus_controller_ip: "{{ hostvars[groups['k0s_controller'][0]].ansible_host | default('') }}"
+    prometheus_current_cluster: >-
+      {%- set ip = hostvars[groups['k0s_controller'][0]].ansible_host | default('') -%}
+      {%- if ip.startswith('10.10.') -%}dev
+      {%- elif ip.startswith('10.11.') -%}stag
+      {%- elif ip.startswith('10.12.') -%}prod
+      {%- else -%}dev
+      {%- endif -%}
+  tags: [prometheus, prometheus_config]
+
+- name: Copy kubeconfig for Prometheus (per-cluster and default)
   copy:
     src: /home/ubuntu/.kube/config
-    dest: /etc/prometheus/kubeconfig
+    dest: "{{ item }}"
     owner: prometheus
     group: prometheus
     mode: '0600'
     remote_src: yes
+  loop:
+    - /etc/prometheus/kubeconfig
+    - "/etc/prometheus/kubeconfig-{{ prometheus_current_cluster }}"
   notify: Restart Prometheus
+  tags: [prometheus, prometheus_config]
+
+- name: Ensure Prometheus service discovery directory exists
+  file:
+    path: /etc/prometheus/sd
+    state: directory
+    owner: prometheus
+    group: prometheus
+    mode: '0755'
   tags: [prometheus, prometheus_config]
 
 # ============================================================
@@ -107,6 +136,48 @@
   when: hostvars[item].ansible_host is defined
   tags: [prometheus, prometheus_config]
 
+- name: Persist kube-state-metrics targets for current cluster
+  copy:
+    dest: "/etc/prometheus/sd/ksm-{{ prometheus_current_cluster }}.json"
+    owner: prometheus
+    group: prometheus
+    mode: '0644'
+    content: |
+      {{ [{'targets': prometheus_kube_state_targets, 'labels': {'cluster': 'k0s-' ~ prometheus_current_cluster}}] | to_nice_json }}
+  when: prometheus_kube_state_targets | length > 0
+  tags: [prometheus, prometheus_config]
+
+- name: Check which k0s cluster kubeconfigs exist on observability node
+  stat:
+    path: "/etc/prometheus/kubeconfig-{{ item.key }}"
+  loop: "{{ prometheus_cluster_port_map | dict2items }}"
+  register: prometheus_cluster_kubeconfigs
+  tags: [prometheus, prometheus_config, prometheus_service]
+
+- name: Build active cluster list for Prometheus multi-cluster scraping
+  set_fact:
+    prometheus_active_clusters: >-
+      {{
+        prometheus_cluster_kubeconfigs.results
+        | selectattr('stat.exists')
+        | map(attribute='item')
+        | map('combine', {'env': ''})
+        | list
+      }}
+  tags: [prometheus, prometheus_config, prometheus_service]
+
+- name: Format active cluster entries
+  set_fact:
+    prometheus_active_clusters: >-
+      {%- set out = [] -%}
+      {%- for r in prometheus_cluster_kubeconfigs.results -%}
+        {%- if r.stat.exists -%}
+          {%- set _ = out.append({'env': r.item.key, 'port': r.item.value}) -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ out }}
+  tags: [prometheus, prometheus_config, prometheus_service]
+
 - name: Deploy Prometheus configuration
   template:
     src: prometheus.yml.j2
@@ -129,18 +200,31 @@
     - Restart Prometheus
   tags: [prometheus, prometheus_config]
 
-- name: Deploy Prometheus kube proxy systemd service
+- name: Stop and disable legacy single-cluster kube proxy service
+  systemd:
+    name: prometheus-kube-proxy
+    enabled: no
+    state: stopped
+  failed_when: false
+  tags: [prometheus, prometheus_config, prometheus_service]
+
+- name: Deploy per-cluster Prometheus kube proxy systemd services
   template:
     src: prometheus-kube-proxy.service.j2
-    dest: /etc/systemd/system/prometheus-kube-proxy.service
+    dest: "/etc/systemd/system/prometheus-kube-proxy-{{ item.env }}.service"
     owner: root
     group: root
     mode: '0644'
+  loop: "{{ prometheus_active_clusters }}"
+  register: kube_proxy_units
   notify:
     - Reload systemd
-    - Restart Prometheus kube proxy
     - Restart Prometheus
   tags: [prometheus, prometheus_config]
+
+- name: Flush systemd reload before starting per-cluster proxies
+  meta: flush_handlers
+  tags: [prometheus, prometheus_config, prometheus_service]
 
 - name: Copy Prometheus alert rules
   # Keep alert rules as plain YAML and deploy them to Prometheus alerts dir.
@@ -164,9 +248,11 @@
     state: started
   tags: [prometheus, prometheus_service]
 
-- name: Ensure Prometheus kube proxy service is enabled and running
+- name: Ensure per-cluster Prometheus kube proxy services are enabled and running
   systemd:
-    name: prometheus-kube-proxy
+    name: "prometheus-kube-proxy-{{ item.env }}"
     enabled: yes
-    state: started
+    state: restarted
+    daemon_reload: yes
+  loop: "{{ prometheus_active_clusters }}"
   tags: [prometheus, prometheus_service]

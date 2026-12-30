@@ -5,6 +5,8 @@
 - name: Check for local Alertmanager secret overrides
   stat:
     path: "{{ role_path }}/defaults/main.yml"
+  delegate_to: localhost
+  become: false
   register: alertmanager_local_defaults
   tags: [alertmanager, alertmanager_install]
 

@@ -39,16 +39,14 @@ scrape_configs:
           component: tempo
 {% endif %}
 
+{% for c in prometheus_active_clusters %}
   # ------------------------------------------------------------
-  # Node Exporter (Helm - EndpointSlice)
-  # Namespace : monitoring
-  # Service   : node-exporter-prometheus-node-exporter
-  # Scrape via NodeIP:9100 (external Prometheus compatible)
+  # Node Exporter ({{ c.env }})
   # ------------------------------------------------------------
-  - job_name: "k0s-node-exporter"
+  - job_name: "k0s-node-exporter-{{ c.env }}"
     kubernetes_sd_configs:
       - role: endpointslice
-        kubeconfig_file: /etc/prometheus/kubeconfig
+        kubeconfig_file: /etc/prometheus/kubeconfig-{{ c.env }}
 
     relabel_configs:
       - source_labels: [__meta_kubernetes_namespace]
@@ -63,24 +61,16 @@ scrape_configs:
         target_label: node
 
       - target_label: cluster
-        replacement: k0s
-
+        replacement: k0s-{{ c.env }}
 
   # ------------------------------------------------------------
-  # Mini-ecommerce actuator metrics via local Kubernetes API proxy
-  # Scrape    : kubectl proxy -> API server pod proxy -> /actuator/prometheus
-  # Notes:
-  # - Scraping through Service proxy collapses multiple replicas into one
-  #   target and causes counter resets/spikes when kube-proxy load-balances
-  #   across pods.
-  # - Scrape each pod individually so Prometheus keeps one time series per pod,
-  #   then aggregate with PromQL using `sum by (service)`.
+  # Mini-ecommerce actuator metrics ({{ c.env }}) via API proxy :{{ c.port }}
   # ------------------------------------------------------------
-  - job_name: "mini-ecommerce-actuator"
+  - job_name: "mini-ecommerce-actuator-{{ c.env }}"
     scrape_interval: 5s
     kubernetes_sd_configs:
       - role: pod
-        kubeconfig_file: /etc/prometheus/kubeconfig
+        kubeconfig_file: /etc/prometheus/kubeconfig-{{ c.env }}
     relabel_configs:
       - source_labels: [__meta_kubernetes_namespace]
         action: keep
@@ -99,7 +89,7 @@ scrape_configs:
         regex: 8080
 
       - target_label: __address__
-        replacement: 127.0.0.1:8001
+        replacement: 127.0.0.1:{{ c.port }}
 
       - source_labels:
           - __meta_kubernetes_namespace
@@ -125,20 +115,19 @@ scrape_configs:
         target_label: node
 
       - target_label: cluster
-        replacement: k0s
+        replacement: k0s-{{ c.env }}
 
   # ------------------------------------------------------------
-  # kubelet cAdvisor metrics via local Kubernetes API proxy
-  # Provides container_cpu_usage_seconds_total & container_memory_working_set_bytes
+  # kubelet cAdvisor metrics ({{ c.env }}) via API proxy :{{ c.port }}
   # ------------------------------------------------------------
-  - job_name: "k0s-cadvisor"
+  - job_name: "k0s-cadvisor-{{ c.env }}"
     scrape_interval: 10s
     kubernetes_sd_configs:
       - role: node
-        kubeconfig_file: /etc/prometheus/kubeconfig
+        kubeconfig_file: /etc/prometheus/kubeconfig-{{ c.env }}
     relabel_configs:
       - target_label: __address__
-        replacement: 127.0.0.1:8001
+        replacement: 127.0.0.1:{{ c.port }}
 
       - source_labels: [__meta_kubernetes_node_name]
         regex: (.+)
@@ -149,21 +138,16 @@ scrape_configs:
         target_label: node
 
       - target_label: cluster
-        replacement: k0s
-  # Namespace : monitoring
-  # Service   : kube-state-metrics (NodePort 30080)
-  # Scrape    : NodeIP:30080
-  # ------------------------------------------------------------
-{% if prometheus_kube_state_targets | length > 0 %}
-  - job_name: "k0s-kube-state-metrics"
-    static_configs:
-      - targets:
-{% for target in prometheus_kube_state_targets %}
-          - "{{ target }}"
+        replacement: k0s-{{ c.env }}
 {% endfor %}
-        labels:
-          cluster: k0s
-{% endif %}
+
+  # ------------------------------------------------------------
+  # kube-state-metrics (all registered clusters via file_sd)
+  # ------------------------------------------------------------
+  - job_name: "k0s-kube-state-metrics"
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/sd/ksm-*.json
 
 rule_files:
   - "/etc/prometheus/rules/*.yml"

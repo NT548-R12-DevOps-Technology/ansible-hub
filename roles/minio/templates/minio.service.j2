@@ -1,20 +1,22 @@
 [Unit]
-Description=MinIO Object Storage
+Description=MinIO Object Storage (Docker)
 Documentation=https://docs.min.io
+After=network-online.target docker.service
 Wants=network-online.target
-After=network-online.target
+Requires=docker.service
 
 [Service]
-User={{ minio_user }}
-Group={{ minio_group }}
-EnvironmentFile={{ minio_env_file }}
-ExecStart=/usr/local/bin/minio server $MINIO_VOLUMES $MINIO_OPTS
 Restart=always
 RestartSec=5
-LimitNOFILE=65536
-TasksMax=infinity
-TimeoutStopSec=infinity
-SendSIGKILL=no
+ExecStartPre=-/usr/bin/docker rm -f minio
+ExecStart=/usr/bin/docker run --rm --name minio \
+  -p {{ minio_api_port }}:9000 \
+  -p {{ minio_console_port }}:9001 \
+  -v {{ minio_data_dir }}:/data \
+  -e MINIO_ROOT_USER={{ minio_root_user }} \
+  -e MINIO_ROOT_PASSWORD={{ minio_root_password }} \
+  {{ minio_image }} server /data --console-address ":9001"
+ExecStop=/usr/bin/docker stop minio
 
 [Install]
 WantedBy=multi-user.target
